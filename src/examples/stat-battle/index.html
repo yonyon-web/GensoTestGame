@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ステータス対戦 | 元素騎士ミニゲームキット</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      background: #0a0a18;
+      color: #e8e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      text-align: center;
+      padding: 28px 16px 16px;
+      border-bottom: 1px solid #1e1e38;
+    }
+
+    header h1 { font-size: 1.6rem; color: #f0a040; margin-bottom: 4px; }
+    header p  { color: #666; font-size: 0.9rem; }
+
+    /* 選択フェーズ */
+    #select-phase {
+      max-width: 900px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+
+    #select-phase h2 { font-size: 1rem; color: #aaa; margin-bottom: 12px; }
+
+    .equipment-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px;
+    }
+
+    .equip-card {
+      background: #141428;
+      border: 2px solid #222240;
+      border-radius: 10px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .equip-card:hover { border-color: #6040a0; background: #1a1a35; }
+    .equip-card.selected { border-color: #f0a040; background: #2a1e10; }
+
+    .equip-card img {
+      width: 80px;
+      height: 80px;
+      object-fit: cover;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      background: #0a0a18;
+    }
+
+    .equip-card .name {
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .equip-card .power {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #f0a040;
+    }
+
+    .equip-card .power-label {
+      font-size: 0.7rem;
+      color: #888;
+    }
+
+    .start-btn {
+      display: block;
+      margin: 24px auto;
+      background: #b06010;
+      color: #fff8e8;
+      border: none;
+      padding: 12px 36px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .start-btn:hover:not(:disabled) { background: #d07020; }
+    .start-btn:disabled { background: #333; color: #666; cursor: not-allowed; }
+
+    /* バトルフェーズ */
+    #battle-phase {
+      display: none;
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 24px 16px;
+    }
+
+    .battle-arena {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .fighter {
+      background: #141428;
+      border: 2px solid #222240;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      transition: border-color 0.5s;
+    }
+
+    .fighter.winner { border-color: #f0a040; box-shadow: 0 0 20px rgba(240,160,64,0.3); }
+    .fighter.loser  { border-color: #400000; opacity: 0.6; }
+
+    .fighter img {
+      width: 100px;
+      height: 100px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: #0a0a18;
+    }
+
+    .fighter .name   { font-size: 0.9rem; font-weight: 700; margin-bottom: 8px; }
+    .fighter .hp-bar { height: 6px; background: #2a2a40; border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
+    .fighter .hp-fill { height: 100%; background: #40c040; border-radius: 3px; transition: width 1s; }
+    .fighter .hp-text { font-size: 0.75rem; color: #aaa; }
+
+    .vs {
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: #f0a040;
+      text-align: center;
+    }
+
+    /* バトルログ */
+    .battle-log {
+      background: #0e0e20;
+      border: 1px solid #1e1e38;
+      border-radius: 8px;
+      padding: 12px 16px;
+      height: 160px;
+      overflow-y: auto;
+      font-size: 0.85rem;
+      line-height: 1.8;
+    }
+
+    .log-line { color: #bbb; }
+    .log-line.damage { color: #f08050; }
+    .log-line.heal   { color: #50c050; }
+    .log-line.system { color: #8080c0; }
+    .log-line.result { color: #f0c040; font-weight: 700; font-size: 1rem; }
+
+    .battle-controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+      justify-content: center;
+    }
+
+    .action-btn {
+      background: #402080;
+      color: #e8d8ff;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .action-btn:hover { background: #6030b0; }
+    .action-btn:disabled { background: #222; color: #555; cursor: not-allowed; }
+
+    .retry-btn {
+      background: #1e3a1e;
+      color: #a0d0a0;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .retry-btn:hover { background: #2a5a2a; }
+
+    /* スコアボード */
+    .scoreboard {
+      max-width: 700px;
+      margin: 0 auto 24px;
+      padding: 0 16px;
+    }
+
+    .scoreboard h3 { color: #888; font-size: 0.9rem; margin-bottom: 8px; }
+
+    .score-list { list-style: none; }
+
+    .score-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: #141428;
+      border-radius: 6px;
+      margin-bottom: 4px;
+      font-size: 0.85rem;
+    }
+
+    .score-list li .score-name { color: #bbb; }
+    .score-list li .score-val  { color: #f0a040; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚔️ ステータス対戦</h1>
+    <p>装備品を選んで1対1バトル！防御力の高い装備が生き残る</p>
+  </header>
+
+  <!-- 装備選択フェーズ -->
+  <div id="select-phase">
+    <h2>⚔️ 対戦させる装備品を2つ選んでください</h2>
+    <div class="equipment-list" id="equipment-list"></div>
+    <button class="start-btn" id="start-btn" disabled>バトル開始！</button>
+  </div>
+
+  <!-- バトルフェーズ -->
+  <div id="battle-phase">
+    <div class="battle-arena">
+      <div class="fighter" id="fighter-a">
+        <img id="img-a" src="" alt="" />
+        <div class="name" id="name-a"></div>
+        <div class="hp-bar"><div class="hp-fill" id="hp-fill-a" style="width:100%"></div></div>
+        <div class="hp-text" id="hp-text-a"></div>
+      </div>
+      <div class="vs">VS</div>
+      <div class="fighter" id="fighter-b">
+        <img id="img-b" src="" alt="" />
+        <div class="name" id="name-b"></div>
+        <div class="hp-bar"><div class="hp-fill" id="hp-fill-b" style="width:100%"></div></div>
+        <div class="hp-text" id="hp-text-b"></div>
+      </div>
+    </div>
+
+    <div class="battle-log" id="battle-log"></div>
+
+    <div class="battle-controls">
+      <button class="action-btn" id="attack-btn">攻撃！</button>
+      <button class="action-btn" id="auto-btn">オート</button>
+      <button class="retry-btn" id="retry-btn" style="display:none">もう一度</button>
+    </div>
+  </div>
+
+  <!-- スコアボード -->
+  <div class="scoreboard" id="scoreboard" style="display:none">
+    <h3>🏆 直近の結果</h3>
+    <ul class="score-list" id="score-list"></ul>
+  </div>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
